@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Track Hub</title>
+</head>
+<body>
+
+<h1>🎵 Upload Track</h1>
+<input type="file" id="fileInput">
+<button onclick="upload()">Upload</button>
+
+<h2>📥 Tracks</h2>
+<ul id="list"></ul>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+<script>
+const supabase = window.supabase.createClient(
+  "https://ahpxfxcbqpylnqljeuas.supabase.co",
+  "sb_publishable_guRz40GgcYhWcBMFg9cdcg_0ShBKxWr"
+);
+
+// limits
+const MAX_AUDIO = 50 * 1024 * 1024;
+const MAX_CHART = 1 * 1024 * 1024;
+
+function isChart(file) {
+  return file.name.toLowerCase().endsWith(".json") || 
+         file.name.toLowerCase().endsWith(".txt");
+}
+
+function isAudio(file) {
+  return file.type.startsWith("audio/");
+}
+
+async function upload() {
+  const file = document.getElementById("fileInput").files[0];
+  if (!file) return alert("Pick a file");
+
+  // validation
+  if (isAudio(file)) {
+    if (file.size > MAX_AUDIO)
+      return alert("Audio too big (max 50MB)");
+  } else if (isChart(file)) {
+    if (file.size > MAX_CHART)
+      return alert("Chart too big (max 1MB)");
+  } else {
+    return alert("Invalid file type");
+  }
+
+  // upload
+  const { error } = await supabase.storage
+    .from("tracks")
+    .upload(Date.now() + "_" + file.name, file);
+
+  if (error) return alert(error.message);
+
+  alert("Uploaded! 🚀");
+  loadFiles();
+}
+
+async function loadFiles() {
+  const { data, error } = await supabase.storage
+    .from("tracks")
+    .list();
+
+  if (error) return console.error(error);
+
+  const ul = document.getElementById("list");
+  ul.innerHTML = "";
+
+  for (const file of data) {
+    const { data: urlData } = supabase.storage
+      .from("tracks")
+      .getPublicUrl(file.name);
+
+    const li = document.createElement("li");
+    li.innerHTML = `<a href="${urlData.publicUrl}" download>${file.name}</a>`;
+    ul.appendChild(li);
+  }
+}
+
+loadFiles();
+window.upload = upload;
+</script>
+
+</body>
+</html>
